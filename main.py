@@ -89,7 +89,7 @@ app.add_middleware(
 )
 
 client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=5000)
-db = client[DB_NAME]
+db = client["ShelfSpace"]
 
 
 def now_utc():
