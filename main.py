@@ -1,7 +1,11 @@
 import os
-from dotenv import load_dotenv
 
-load_dotenv()
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 import json
 import uuid
 import hmac
@@ -18,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from pymongo import MongoClient
-from pymongo.errors import PyMongoError, DuplicateKeyError
+from pymongo.errors import PyMongoError, DuplicateKeyError, OperationFailure
 
 
 needed_settings = ["SECRET_KEY", "MONGO_URL", "FRONTEND_URL", "SUPERADMIN_EMAIL"]
@@ -31,10 +35,14 @@ MONGO_URL = os.getenv("MONGO_URL")
 FRONTEND_URL = os.getenv("FRONTEND_URL")
 OWNER_EMAIL = os.getenv("SUPERADMIN_EMAIL").strip().lower()
 DB_NAME = os.getenv("DB_NAME", "shelfspace")
-EXPORT_FOLDER = os.getenv("EXPORT_FOLDER", "exports")
 TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "12"))
 STUDENT_VERIFY_DAYS = int(os.getenv("STUDENT_VERIFY_DAYS", "365"))
 MAX_MONEY = 10000000
+
+if os.getenv("VERCEL"):
+    EXPORT_FOLDER = os.getenv("EXPORT_FOLDER", "/tmp/exports")
+else:
+    EXPORT_FOLDER = os.getenv("EXPORT_FOLDER", "exports")
 
 ALL_COLLECTIONS = [
     "users", "libraries", "librarian_applications", "books", "book_copies",
@@ -89,7 +97,7 @@ app.add_middleware(
 )
 
 client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=5000)
-db = client["ShelfSpace"]
+db = client[DB_NAME]
 
 
 def now_utc():
@@ -162,7 +170,11 @@ def make_indexes():
     existing = db.list_collection_names()
     for name in ALL_COLLECTIONS:
         if name not in existing:
-            db.create_collection(name)
+            try:
+                db.create_collection(name)
+            except OperationFailure as error:
+                if "already exists" not in str(error):
+                    raise
     single_unique = [
         ("users", "user_id"), ("users", "email"), ("libraries", "library_id"),
         ("libraries", "code"), ("books", "book_id"), ("book_copies", "copy_id"),
@@ -2354,4 +2366,3 @@ def verification_status(request: Request):
         "valid_until": until,
         "expired": until == "" or until < today_text(),
     }
-
