@@ -97,7 +97,19 @@ app.add_middleware(
 )
 
 client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=5000)
-db = client[DB_NAME]
+
+
+def pick_database_name(wanted):
+    try:
+        for existing in client.list_database_names():
+            if existing.lower() == wanted.lower():
+                return existing
+    except PyMongoError:
+        pass
+    return wanted
+
+
+db = client[pick_database_name(DB_NAME)]
 
 
 def now_utc():
