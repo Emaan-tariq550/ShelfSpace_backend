@@ -1583,14 +1583,14 @@ def superadmin_dashboard(request: Request):
 @role_required("superadmin")
 @log_activity("Backup exported")
 def export_backup(request: Request):
-    files = []
+    backup = {}
     for name in EXPORT_COLLECTIONS:
         records = many(name)
         if name == "users":
             for record in records:
                 record.pop("password", None)
-        files.append(save_json_file(name, records))
-    return {"message": "Backup files saved", "files": files}
+        backup[name] = records
+    return {"message": "Backup downloaded", "data": backup}
 
 
 @app.get("/reports/library/{library_id}")
@@ -1609,8 +1609,8 @@ def export_library_report(library_id: str, request: Request):
     if not request.state.user.can_access_library(library_id):
         raise HTTPException(403, "You cannot see this library")
     system.get_library(library_id)
-    path = save_json_file("report_" + library_id, system.library_report(library_id))
-    return {"message": "Report saved", "library_id": library_id, "file": path}
+    report = system.library_report(library_id)
+    return {"message": "Report downloaded", "library_id": library_id, "data": report}
 
 
 @app.get("/librarian/application-status")
